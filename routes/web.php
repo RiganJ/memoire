@@ -18,6 +18,7 @@ use App\Http\Controllers\Admin\TemplateController;
 use App\Http\Controllers\Customer\AuthController as CustomerAuthController;
 use App\Http\Controllers\Customer\DashboardController as CustomerDashboardController;
 use App\Http\Controllers\Customer\InvitationGuestController as CustomerInvitationGuestController;
+use App\Http\Controllers\Customer\InvitationWhatsAppTemplateController as CustomerInvitationWhatsAppTemplateController;
 use App\Http\Controllers\DanaWebhookController;
 use App\Http\Controllers\GuestChatController;
 use App\Http\Controllers\PublicInvitationAssetController;
@@ -68,6 +69,7 @@ Route::prefix('customer')->name('customer.')->group(function (): void {
     Route::middleware('customer.invitation')->group(function (): void {
         Route::get('/dashboard', CustomerDashboardController::class)->name('dashboard');
         Route::post('/logout', [CustomerAuthController::class, 'destroy'])->name('logout');
+        Route::patch('/pesan-whatsapp', CustomerInvitationWhatsAppTemplateController::class)->name('whatsapp-template.update');
         Route::get('/tamu/create', [CustomerInvitationGuestController::class, 'create'])->name('guests.create');
         Route::post('/tamu', [CustomerInvitationGuestController::class, 'store'])->name('guests.store');
         Route::get('/tamu/{guest}/edit', [CustomerInvitationGuestController::class, 'edit'])->name('guests.edit');

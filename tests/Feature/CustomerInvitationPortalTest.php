@@ -132,7 +132,7 @@ class CustomerInvitationPortalTest extends TestCase
             'invitationSlug' => $invitation->slug,
             'guestSlug' => $guest->slug,
         ]);
-        $message = "Kepada Yth.\n{$guest->name}\n\nDengan penuh kebahagiaan kami mengundang Anda untuk menghadiri pernikahan kami.\n\nSilakan membuka undangan personal melalui:\n{$guestUrl}";
+        $message = $invitation->whatsappMessageFor($guest->name, $guestUrl);
 
         $this->withSession(['customer_invitation_id' => $invitation->id])
             ->get(route('customer.dashboard'))
@@ -141,6 +141,53 @@ class CustomerInvitationPortalTest extends TestCase
             ->assertSee('id="select-all-guests"', false)
             ->assertSee('https://wa.me/6281234567890?text='.rawurlencode($message), false)
             ->assertSee('Rina Tanpa Nomor belum memiliki nomor WhatsApp');
+    }
+
+    public function test_customer_can_customize_whatsapp_message_template(): void
+    {
+        $invitation = $this->createInvitation('rigan-salsa', 'RIGAN2026CODE');
+        $guest = $invitation->guests()->create([
+            'name' => 'Rigan',
+            'slug' => 'rigan',
+            'phone' => '081234567890',
+        ]);
+        $session = ['customer_invitation_id' => $invitation->id];
+        $greeting = 'Halo';
+        $description = 'Kami berharap kamu dapat hadir di hari bahagia kami.';
+        $template = "{$greeting}\n{nama_tamu}\n\n{$description}\n\nSilakan membuka undangan melalui:\n{link_undangan}";
+
+        $this->withSession($session)
+            ->patch(route('customer.whatsapp-template.update'), [
+                'whatsapp_greeting' => $greeting,
+                'whatsapp_description' => $description,
+            ])
+            ->assertRedirect(route('customer.dashboard'))
+            ->assertSessionHas('success');
+
+        $this->assertDatabaseHas('invitations', [
+            'id' => $invitation->id,
+            'whatsapp_message_template' => $template,
+        ]);
+
+        $guestUrl = route('public.invitations.show', [
+            'invitationSlug' => $invitation->slug,
+            'guestSlug' => $guest->slug,
+        ]);
+
+        $this->withSession($session)
+            ->get(route('customer.dashboard'))
+            ->assertOk()
+            ->assertSee('Atur pesan WhatsApp')
+            ->assertSee(rawurlencode("Halo\nRigan\n\n{$description}\n\nSilakan membuka undangan melalui:\n{$guestUrl}"), false)
+            ->assertDontSee('{nama_tamu}')
+            ->assertDontSee('{link_undangan}');
+
+        $this->withSession($session)
+            ->patch(route('customer.whatsapp-template.update'), [
+                'whatsapp_greeting' => 'Kepada Yth.',
+                'whatsapp_description' => '',
+            ])
+            ->assertSessionHasErrors('whatsapp_description');
     }
 
     public function test_customer_can_create_update_and_delete_only_their_own_guests(): void
