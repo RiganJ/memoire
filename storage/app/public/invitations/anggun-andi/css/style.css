@@ -76,6 +76,9 @@
 .scene-events.ceremony-scene{background-image:radial-gradient(at 50% 40%,#42274f66,#0000 65%),linear-gradient(#1a0e28cc,#160d24ed),url(../assets/wedding/midnight-amethyst/amethyst-paper.webp)}
 .wedding-program-art{background-image:url(../assets/wedding/midnight-amethyst/wedding-day-reference.webp)}
 .gallery-preview-card{background-image:linear-gradient(#261337cc,#160d24e8),url(../assets/wedding/midnight-amethyst/amethyst-paper.webp)}
+.reply-card label:has(textarea[name="message"]){display:none!important}
+.love-notice[data-server-status="success"],.reply-feedback[data-server-status="success"]{color:#d9f4df!important}
+.love-notice[data-server-status="error"],.reply-feedback[data-server-status="error"]{color:#ffd2d2!important}
 @media (width<=360px){
   .couple-signature-wordmark{--signature-size:40px}
   .cover-copy h1.couple-signature-wordmark{--signature-size:58px}

@@ -100,7 +100,7 @@ class InvitationTemplateRenderer
         $integration = '<meta name="csrf-token" content="'.e(csrf_token()).'">'
             .'<meta name="rsvp-endpoint" content="'.e($endpoint).'">'
             .'<meta name="invitation-guest-name" content="'.e($guest->name).'">'
-            .'<script src="'.e(route('public.invitations.rsvp-adapter')).'" defer></script>';
+            .'<script src="'.e(route('public.invitations.rsvp-adapter').'?v=20261129-1').'" defer></script>';
 
         if (preg_match('/<\/head\s*>/i', $html) === 1) {
             return preg_replace('/<\/head\s*>/i', $integration.'</head>', $html, 1) ?? $html;

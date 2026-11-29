@@ -105,11 +105,23 @@
     });
   };
 
+  const disableRsvpMessage = (root = document) => {
+    const fields = root instanceof HTMLTextAreaElement && root.matches('.reply-card textarea[name="message"]')
+      ? [root]
+      : [...(root.querySelectorAll?.('.reply-card textarea[name="message"]') ?? [])];
+
+    fields.forEach((field) => {
+      field.disabled = true;
+      field.closest('label')?.setAttribute('hidden', '');
+    });
+  };
+
   markCoupleNames();
   useLamaranPhoto();
   usePhotoboothPhotos();
   optimizeAssetImages();
   reduceAudioPreload();
+  disableRsvpMessage();
 
   new MutationObserver((mutations) => {
     mutations.forEach((mutation) => mutation.addedNodes.forEach((node) => {
@@ -118,6 +130,7 @@
         useLamaranPhoto(node);
         usePhotoboothPhotos(node);
         optimizeAssetImages(node);
+        disableRsvpMessage(node);
       }
     }));
   }).observe(document.getElementById('root'), { childList: true, subtree: true });

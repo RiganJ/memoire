@@ -242,6 +242,17 @@ class CustomerInvitationPortalTest extends TestCase
             ->assertSee('Semoga selalu bahagia dan penuh berkah.');
     }
 
+    public function test_invitation_response_adapter_recognizes_anggun_andi_forms(): void
+    {
+        $this->get(route('public.invitations.rsvp-adapter'))
+            ->assertOk()
+            ->assertHeader('Content-Type', 'application/javascript; charset=UTF-8')
+            ->assertSee("form.closest('.reply-card')", false)
+            ->assertSee("form.closest('.love-wishes')", false)
+            ->assertSee('Konfirmasi kehadiran berhasil dikirim kepada pengantin.', false)
+            ->assertSee('ucapanmu berhasil dikirim kepada pengantin.', false);
+    }
+
     public function test_personal_invitation_visit_is_counted_as_opened(): void
     {
         Storage::fake('public');

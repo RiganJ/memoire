@@ -26,7 +26,23 @@
     const isResponseForm = (form) => {
         const identifier = `${form.id} ${form.className}`.toLowerCase();
 
-        return identifier.includes('rsvp') || identifier.includes('wish');
+        return identifier.includes('rsvp')
+            || identifier.includes('wish')
+            || form.closest('.reply-card') !== null
+            || form.closest('.love-wishes') !== null
+            || form.querySelector('[name="attendance"], [name="wish"]') !== null;
+    };
+
+    const showServerFeedback = (form, message, isError = false) => {
+        const feedback = form.closest('.reply-card')?.querySelector('.reply-feedback')
+            || form.closest('.love-wishes')?.querySelector('.love-notice');
+
+        if (!feedback) {
+            return;
+        }
+
+        feedback.textContent = message;
+        feedback.dataset.serverStatus = isError ? 'error' : 'success';
     };
 
     document.addEventListener('submit', async (event) => {
@@ -45,7 +61,7 @@
         }
 
         try {
-            await fetch(endpoint, {
+            const response = await fetch(endpoint, {
                 method: 'POST',
                 headers: {
                     'Accept': 'application/json',
@@ -58,8 +74,19 @@
                     message: String(message || '').trim() || null,
                 }),
             });
+
+            if (!response.ok) {
+                throw new Error('Respons server tidak berhasil.');
+            }
+
+            showServerFeedback(
+                form,
+                attendance
+                    ? 'Konfirmasi kehadiran berhasil dikirim kepada pengantin.'
+                    : 'Terima kasih, ucapanmu berhasil dikirim kepada pengantin.',
+            );
         } catch {
-            // Tampilan template tetap menangani feedback-nya sendiri saat jaringan bermasalah.
+            showServerFeedback(form, 'Belum dapat terhubung ke server. Periksa koneksi lalu kirim kembali.', true);
         }
     }, { capture: true });
 
@@ -74,7 +101,6 @@
                 nameInput.value = guestName;
                 nameInput.readOnly = true;
             }
-
         });
     });
 })();
