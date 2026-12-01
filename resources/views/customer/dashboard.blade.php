@@ -9,6 +9,15 @@
         </div>
     </section>
 
+    <section class="mt-6 hidden items-center gap-4 rounded-3xl border border-amber-300 bg-amber-50 p-5 text-amber-950 shadow-[0_12px_35px_rgba(88,35,8,.05)] sm:p-6" data-guest-draft-notice>
+        <span class="grid size-12 shrink-0 place-items-center rounded-2xl bg-amber-200/70 text-amber-800"><i class="fa-regular fa-pen-to-square"></i></span>
+        <div class="min-w-0 flex-1">
+            <p class="text-sm font-bold">Draft daftar tamu ditemukan</p>
+            <p class="mt-1 text-xs leading-5 text-amber-900/65"><span data-guest-draft-count></span> tamu belum disimpan. Draft terakhir diperbarui <span data-guest-draft-time></span> dan tetap tersedia setelah logout atau gangguan koneksi.</p>
+        </div>
+        <a href="{{ route('customer.guests.create') }}" class="inline-flex h-11 shrink-0 items-center justify-center rounded-xl bg-amber-800 px-5 text-xs font-semibold text-white hover:bg-amber-900">Lanjutkan draft</a>
+    </section>
+
     @php($cards = [
         ['sent', 'Undangan dikirim', 'fa-paper-plane', '#582308'],
         ['opened', 'Undangan dibuka', 'fa-envelope-open', '#bd9150'],
@@ -74,6 +83,27 @@
         </article>
     </section>
     <script>
+        (() => {
+            const draftStorageKey = @json('customer-invitation-'.$invitation->getKey().'-guest-draft');
+
+            try {
+                const draft = JSON.parse(localStorage.getItem(draftStorageKey));
+                if (!Array.isArray(draft?.guests) || draft.guests.length === 0) {
+                    return;
+                }
+
+                const notice = document.querySelector('[data-guest-draft-notice]');
+                notice.querySelector('[data-guest-draft-count]').textContent = draft.guests.length.toLocaleString('id-ID');
+                notice.querySelector('[data-guest-draft-time]').textContent = draft.updatedAt
+                    ? new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(draft.updatedAt))
+                    : 'sebelumnya';
+                notice.classList.remove('hidden');
+                notice.classList.add('flex', 'flex-col', 'sm:flex-row');
+            } catch {
+                // Ignore malformed or unavailable browser storage.
+            }
+        })();
+
         const copyTextDirectly = async (text) => {
             if (navigator.clipboard && window.isSecureContext) {
                 await navigator.clipboard.writeText(text);

@@ -7,6 +7,7 @@ use App\Http\Requests\Customer\InvitationGuestRequest;
 use App\Http\Requests\Customer\StoreInvitationGuestsRequest;
 use App\Models\Invitation;
 use App\Models\InvitationGuest;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -20,7 +21,7 @@ class InvitationGuestController extends Controller
         return view('customer.guests.create', ['invitation' => $this->invitation($request)]);
     }
 
-    public function store(StoreInvitationGuestsRequest $request): RedirectResponse
+    public function store(StoreInvitationGuestsRequest $request): RedirectResponse|JsonResponse
     {
         $invitation = $this->invitation($request);
         $guests = $request->validated('guests');
@@ -36,7 +37,16 @@ class InvitationGuestController extends Controller
             }
         });
 
-        return redirect()->route('customer.dashboard')->with('success', count($guests).' tamu berhasil ditambahkan dan masing-masing telah memiliki link personal.');
+        $message = count($guests).' tamu berhasil ditambahkan dan masing-masing telah memiliki link personal.';
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'message' => $message,
+                'redirect' => route('customer.dashboard'),
+            ]);
+        }
+
+        return redirect()->route('customer.dashboard')->with('success', $message);
     }
 
     public function edit(Request $request, InvitationGuest $guest): View

@@ -7,7 +7,9 @@
             <div><p class="text-[10px] font-bold uppercase tracking-[.2em] text-[#bd9150]">Daftar penerima</p><h1 class="mt-2 font-display text-4xl text-[#582308] sm:text-5xl">Tambahkan tamu</h1><p class="mt-2 max-w-2xl text-sm leading-6 text-[#32170b]/50">Ketik nama, masukkan ke daftar, lalu simpan setelah semua tamu selesai ditambahkan. Setiap nama otomatis memperoleh link undangan personal.</p></div>
         </div>
 
-        @if ($errors->any())<div class="mt-6 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">Daftar belum dapat disimpan. Periksa nama yang kosong, duplikat, atau nomor WhatsApp yang tidak valid.</div>@endif
+        <div class="mt-6 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700 {{ $errors->any() ? '' : 'hidden' }}" role="alert" tabindex="-1" data-save-alert>
+            Daftar belum dapat disimpan. Periksa data yang ditandai di bawah tanpa kehilangan daftar yang sudah dimasukkan.
+        </div>
 
         <form method="POST" action="{{ route('customer.guests.store') }}" class="mt-7" data-batch-guest-form>
             @csrf
@@ -44,29 +46,66 @@
             const count = form.querySelector('[data-guest-count]');
             const saveButton = form.querySelector('[data-save-guests]');
             const error = form.querySelector('[data-draft-error]');
-            let guests = @json(old('guests', []));
+            const saveAlert = document.querySelector('[data-save-alert]');
+            const draftStorageKey = @json('customer-invitation-'.$invitation->getKey().'-guest-draft');
+            const serverGuests = @json(old('guests', []));
+            const readDraft = () => {
+                try {
+                    const draft = JSON.parse(localStorage.getItem(draftStorageKey));
+
+                    return Array.isArray(draft?.guests) ? draft.guests : [];
+                } catch {
+                    return [];
+                }
+            };
+            const persistDraft = () => {
+                try {
+                    if (guests.length === 0) {
+                        localStorage.removeItem(draftStorageKey);
+
+                        return;
+                    }
+
+                    localStorage.setItem(draftStorageKey, JSON.stringify({
+                        guests,
+                        updatedAt: new Date().toISOString(),
+                    }));
+                } catch {
+                    // The active page still retains the draft when browser storage is unavailable.
+                }
+            };
+            const clearDraft = () => {
+                try {
+                    localStorage.removeItem(draftStorageKey);
+                } catch {
+                    // Saving to the server has succeeded, so storage cleanup can safely be skipped.
+                }
+            };
+            let guests = serverGuests.length > 0 ? serverGuests : readDraft();
+            let guestErrors = {};
 
             const render = () => {
                 list.replaceChildren();
                 guests.forEach((guest, index) => {
                     const row = document.createElement('div');
-                    row.className = 'flex items-center gap-3 px-5 py-4 sm:px-7';
-                    row.innerHTML = `<span class="grid size-9 shrink-0 place-items-center rounded-xl bg-[#ead5ac]/35 text-xs font-bold text-[#582308]">${index + 1}</span><div class="min-w-0 flex-1"><p class="truncate text-sm font-semibold text-[#582308]"></p><p class="mt-0.5 text-xs text-[#32170b]/40"></p></div><button type="button" class="grid size-9 shrink-0 place-items-center rounded-xl text-red-500 hover:bg-red-50" aria-label="Hapus tamu"><i class="fa-regular fa-trash-can"></i></button>`;
+                    const messages = Object.entries(guestErrors)
+                        .filter(([key]) => key.startsWith(`guests.${index}.`))
+                        .flatMap(([, fieldMessages]) => fieldMessages);
+                    row.className = `flex items-center gap-3 px-5 py-4 sm:px-7 ${messages.length ? 'bg-red-50 ring-1 ring-inset ring-red-200' : ''}`;
+                    row.dataset.guestIndex = index;
+                    row.innerHTML = `<span class="grid size-9 shrink-0 place-items-center rounded-xl bg-[#ead5ac]/35 text-xs font-bold text-[#582308]">${index + 1}</span><div class="min-w-0 flex-1"><p class="truncate text-sm font-semibold text-[#582308]"></p><p class="mt-0.5 text-xs text-[#32170b]/40"></p><p class="mt-1 hidden text-xs text-red-600" data-row-error></p></div><button type="button" class="grid size-9 shrink-0 place-items-center rounded-xl text-red-500 hover:bg-red-100" aria-label="Hapus tamu"><i class="fa-regular fa-trash-can"></i></button>`;
                     row.querySelector('p:first-child').textContent = guest.name;
                     row.querySelector('p:nth-child(2)').textContent = guest.phone || 'Tanpa nomor WhatsApp';
-                    row.querySelector('button').addEventListener('click', () => { guests.splice(index, 1); render(); });
-                    ['name', 'phone'].forEach((field) => {
-                        const hidden = document.createElement('input');
-                        hidden.type = 'hidden';
-                        hidden.name = `guests[${index}][${field}]`;
-                        hidden.value = guest[field] || '';
-                        row.appendChild(hidden);
-                    });
+                    const rowError = row.querySelector('[data-row-error]');
+                    rowError.textContent = messages.join(' ');
+                    rowError.classList.toggle('hidden', messages.length === 0);
+                    row.querySelector('button').addEventListener('click', () => { guests.splice(index, 1); guestErrors = {}; render(); });
                     list.appendChild(row);
                 });
                 count.textContent = guests.length;
                 empty.classList.toggle('hidden', guests.length > 0);
                 saveButton.disabled = guests.length === 0;
+                persistDraft();
             };
 
             const addGuest = () => {
@@ -76,6 +115,8 @@
                 if (!name) { error.textContent = 'Ketik nama tamu terlebih dahulu.'; error.classList.remove('hidden'); nameInput.focus(); return; }
                 if (guests.some((guest) => guest.name.toLocaleLowerCase('id') === name.toLocaleLowerCase('id'))) { error.textContent = 'Nama tersebut sudah ada di daftar.'; error.classList.remove('hidden'); nameInput.focus(); return; }
                 guests.push({ name, phone });
+                guestErrors = {};
+                saveAlert.classList.add('hidden');
                 nameInput.value = '';
                 phoneInput.value = '';
                 render();
@@ -84,7 +125,61 @@
 
             form.querySelector('[data-add-draft]').addEventListener('click', addGuest);
             [nameInput, phoneInput].forEach((input) => input.addEventListener('keydown', (event) => { if (event.key === 'Enter') { event.preventDefault(); addGuest(); } }));
-            form.addEventListener('submit', (event) => { if (!guests.length) { event.preventDefault(); } });
+            form.addEventListener('submit', async (event) => {
+                event.preventDefault();
+
+                if (!guests.length || saveButton.disabled) {
+                    return;
+                }
+
+                guestErrors = {};
+                saveAlert.classList.add('hidden');
+                saveButton.disabled = true;
+                const originalLabel = saveButton.textContent;
+                saveButton.textContent = 'Menyimpan...';
+
+                try {
+                    const response = await fetch(form.action, {
+                        method: 'POST',
+                        headers: {
+                            'Accept': 'application/json',
+                            'Content-Type': 'application/json',
+                            'X-CSRF-TOKEN': form.querySelector('[name="_token"]').value,
+                        },
+                        body: JSON.stringify({ guests }),
+                    });
+                    const isJson = response.headers.get('content-type')?.includes('application/json');
+                    const payload = isJson ? await response.json() : {};
+
+                    if (response.ok && payload.redirect) {
+                        clearDraft();
+                        window.location.assign(payload.redirect);
+                        return;
+                    }
+
+                    guestErrors = payload.errors || {};
+                    render();
+                    saveAlert.textContent = response.status === 422
+                        ? 'Daftar belum dapat disimpan. Periksa data yang ditandai di bawah tanpa kehilangan daftar yang sudah dimasukkan.'
+                        : 'Daftar belum dapat disimpan. Sesi mungkin berakhir atau server sedang bermasalah. Daftar Anda tetap tersedia di halaman ini.';
+                    saveAlert.classList.remove('hidden');
+                    saveAlert.focus({ preventScroll: true });
+                    saveAlert.scrollIntoView({ behavior: 'smooth', block: 'center' });
+
+                    const firstInvalidRow = list.querySelector('[data-row-error]:not(.hidden)')?.closest('[data-guest-index]');
+                    if (firstInvalidRow) {
+                        window.setTimeout(() => firstInvalidRow.scrollIntoView({ behavior: 'smooth', block: 'center' }), 500);
+                    }
+                } catch (requestError) {
+                    saveAlert.textContent = 'Koneksi terputus. Daftar belum tersimpan, tetapi seluruh data tetap tersedia di halaman ini.';
+                    saveAlert.classList.remove('hidden');
+                    saveAlert.focus({ preventScroll: true });
+                    saveAlert.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                } finally {
+                    saveButton.textContent = originalLabel;
+                    saveButton.disabled = guests.length === 0;
+                }
+            });
             render();
         })();
     </script>

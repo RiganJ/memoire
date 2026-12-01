@@ -240,7 +240,16 @@ class CustomerInvitationPortalTest extends TestCase
             ->assertOk()
             ->assertSee('Tamu siap disimpan')
             ->assertSee('Simpan semua tamu')
-            ->assertSee('data-add-draft', false);
+            ->assertSee('data-add-draft', false)
+            ->assertSee('draftStorageKey', false)
+            ->assertSee('localStorage.setItem', false);
+
+        $this->withSession($session)
+            ->get(route('customer.dashboard'))
+            ->assertOk()
+            ->assertSee('Draft daftar tamu ditemukan')
+            ->assertSee('Lanjutkan draft')
+            ->assertSee('data-guest-draft-notice', false);
 
         $this->withSession($session)->post(route('customer.guests.store'), [
             'guests' => [
@@ -248,6 +257,41 @@ class CustomerInvitationPortalTest extends TestCase
                 ['name' => 'nama sama', 'phone' => '0822'],
             ],
         ])->assertSessionHasErrors('guests.1.name');
+
+        $this->assertDatabaseCount('invitation_guests', 0);
+    }
+
+    public function test_customer_can_store_more_than_one_hundred_guests_as_json(): void
+    {
+        $invitation = $this->createInvitation('rigan-salsa', 'RIGAN2026CODE');
+        $guests = collect(range(1, 200))
+            ->map(fn (int $number): array => [
+                'name' => 'Tamu '.$number,
+                'phone' => '0812'.str_pad((string) $number, 8, '0', STR_PAD_LEFT),
+            ])
+            ->all();
+
+        $this->withSession(['customer_invitation_id' => $invitation->id])
+            ->postJson(route('customer.guests.store'), ['guests' => $guests])
+            ->assertOk()
+            ->assertJsonPath('redirect', route('customer.dashboard'));
+
+        $this->assertDatabaseCount('invitation_guests', 200);
+    }
+
+    public function test_json_validation_error_does_not_store_a_partial_guest_list(): void
+    {
+        $invitation = $this->createInvitation('rigan-salsa', 'RIGAN2026CODE');
+
+        $this->withSession(['customer_invitation_id' => $invitation->id])
+            ->postJson(route('customer.guests.store'), [
+                'guests' => [
+                    ['name' => 'Nama Sama', 'phone' => '0811'],
+                    ['name' => 'nama sama', 'phone' => 'nomor tidak valid'],
+                ],
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['guests.1.name', 'guests.1.phone']);
 
         $this->assertDatabaseCount('invitation_guests', 0);
     }

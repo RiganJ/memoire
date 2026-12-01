@@ -15,7 +15,7 @@ class StoreInvitationGuestsRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'guests' => ['required', 'array', 'min:1', 'max:100'],
+            'guests' => ['required', 'array', 'min:1'],
             'guests.*.name' => ['required', 'string', 'max:180', 'distinct:ignore_case'],
             'guests.*.phone' => ['nullable', 'string', 'max:25', 'regex:/\A[0-9+() .-]+\z/'],
         ];
