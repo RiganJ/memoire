@@ -115,7 +115,7 @@ class CustomerInvitationPortalTest extends TestCase
             ->assertDontSee('Rahasia Customer Lain');
     }
 
-    public function test_customer_dashboard_can_prepare_personal_and_bulk_whatsapp_messages(): void
+    public function test_customer_dashboard_prepares_individual_whatsapp_messages(): void
     {
         $invitation = $this->createInvitation('rigan-salsa', 'RIGAN2026CODE');
         $guest = $invitation->guests()->create([
@@ -137,10 +137,32 @@ class CustomerInvitationPortalTest extends TestCase
         $this->withSession(['customer_invitation_id' => $invitation->id])
             ->get(route('customer.dashboard'))
             ->assertOk()
-            ->assertSee('Kirim WhatsApp')
-            ->assertSee('id="select-all-guests"', false)
-            ->assertSee('https://wa.me/6281234567890?text='.rawurlencode($message), false)
-            ->assertSee('Rina Tanpa Nomor belum memiliki nomor WhatsApp');
+            ->assertSee('Buka chat tamu satu per satu.')
+            ->assertDontSee('id="select-all-guests"', false)
+            ->assertDontSee('id="send-bulk-whatsapp"', false)
+            ->assertSee('https://web.whatsapp.com/send?phone=6281234567890&amp;text='.rawurlencode($message), false)
+            ->assertSee('whatsapp://send?phone=6281234567890&amp;text='.rawurlencode($message), false)
+            ->assertDontSee('Kirim undangan ke WhatsApp Rina Tanpa Nomor');
+    }
+
+    public function test_customer_marks_a_guest_sent_only_after_explicit_action(): void
+    {
+        $invitation = $this->createInvitation('rigan-salsa', 'RIGAN2026CODE');
+        $guest = $invitation->guests()->create(['name' => 'Budi', 'slug' => 'budi', 'phone' => '081234567890']);
+        $session = ['customer_invitation_id' => $invitation->id];
+
+        $this->withSession($session)->get(route('customer.dashboard'))
+            ->assertOk()
+            ->assertSee('data-mark-whatsapp-url="'.route('customer.guests.whatsapp-sent', $guest).'"', false);
+        $this->assertNull($guest->fresh()->whatsapp_sent_at);
+
+        $this->withSession($session)->post(route('customer.guests.whatsapp-sent', $guest))
+            ->assertRedirect(route('customer.dashboard'));
+        $this->assertNotNull($guest->fresh()->whatsapp_sent_at);
+        $this->withSession($session)->get(route('customer.dashboard'))
+            ->assertOk()
+            ->assertSee('Undangan ditandai terkirim')
+            ->assertDontSee('data-mark-whatsapp-url="'.route('customer.guests.whatsapp-sent', $guest).'"', false);
     }
 
     public function test_customer_can_customize_whatsapp_message_template(): void

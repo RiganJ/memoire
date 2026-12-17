@@ -74,6 +74,7 @@ Route::prefix('customer')->name('customer.')->group(function (): void {
         Route::post('/tamu', [CustomerInvitationGuestController::class, 'store'])->name('guests.store');
         Route::get('/tamu/{guest}/edit', [CustomerInvitationGuestController::class, 'edit'])->name('guests.edit');
         Route::put('/tamu/{guest}', [CustomerInvitationGuestController::class, 'update'])->name('guests.update');
+        Route::post('/tamu/{guest}/whatsapp-terkirim', [CustomerInvitationGuestController::class, 'markWhatsAppSent'])->name('guests.whatsapp-sent');
         Route::delete('/tamu/{guest}', [CustomerInvitationGuestController::class, 'destroy'])->name('guests.destroy');
     });
 });

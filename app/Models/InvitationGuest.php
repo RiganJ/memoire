@@ -18,6 +18,7 @@ class InvitationGuest extends Model
         'slug',
         'phone',
         'token',
+        'whatsapp_sent_at',
         'opened_at',
         'open_count',
         'rsvp_status',
@@ -30,6 +31,7 @@ class InvitationGuest extends Model
     protected function casts(): array
     {
         return [
+            'whatsapp_sent_at' => 'datetime',
             'opened_at' => 'datetime',
             'open_count' => 'integer',
             'rsvp_responded_at' => 'datetime',

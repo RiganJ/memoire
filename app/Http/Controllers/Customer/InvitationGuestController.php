@@ -71,6 +71,21 @@ class InvitationGuestController extends Controller
         return redirect()->route('customer.dashboard')->with('success', 'Data tamu berhasil diperbarui.');
     }
 
+    public function markWhatsAppSent(Request $request, InvitationGuest $guest): RedirectResponse|JsonResponse
+    {
+        $invitation = $this->invitation($request);
+        $this->ensureGuestBelongsToInvitation($guest, $invitation);
+        abort_if($guest->phone === null || trim($guest->phone) === '', 422);
+
+        $guest->update(['whatsapp_sent_at' => $guest->whatsapp_sent_at ?? now()]);
+
+        if ($request->expectsJson()) {
+            return response()->json(['marked' => true]);
+        }
+
+        return redirect()->route('customer.dashboard')->with('success', 'Tamu ditandai sudah dikirimi undangan.');
+    }
+
     public function destroy(Request $request, InvitationGuest $guest): RedirectResponse
     {
         $invitation = $this->invitation($request);

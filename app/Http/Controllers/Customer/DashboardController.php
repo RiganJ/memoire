@@ -30,21 +30,20 @@ class DashboardController extends Controller
         ]);
         $guestQuery = $invitation->guests();
         $statistics = [
-            'sent' => (clone $guestQuery)->count(),
+            'sent' => (clone $guestQuery)->whereNotNull('whatsapp_sent_at')->count(),
             'opened' => (clone $guestQuery)->whereNotNull('opened_at')->count(),
             'attending' => (clone $guestQuery)->where('rsvp_status', InvitationGuest::RSVP_ATTENDING)->count(),
             'declined' => (clone $guestQuery)->where('rsvp_status', InvitationGuest::RSVP_DECLINED)->count(),
             'pending' => (clone $guestQuery)->where('rsvp_status', InvitationGuest::RSVP_PENDING)->count(),
             'wishes' => (clone $guestQuery)->whereNotNull('wish_message')->count(),
         ];
-        $guests = $guestQuery
+        $filteredGuests = $guestQuery
             ->when($filters['search'] ?? null, fn (Builder $query, string $term) => $query->where(function (Builder $query) use ($term): void {
                 $query->where('name', 'like', "%{$term}%")->orWhere('phone', 'like', "%{$term}%");
             }))
-            ->when($filters['status'] ?? null, fn (Builder $query, string $status) => $query->where('rsvp_status', $status))
-            ->latest()
-            ->paginate(20)
-            ->withQueryString();
+            ->when($filters['status'] ?? null, fn (Builder $query, string $status) => $query->where('rsvp_status', $status));
+        $guests = (clone $filteredGuests)->whereNull('whatsapp_sent_at')->latest()->paginate(20, ['*'], 'guests_page')->withQueryString();
+        $sentGuests = (clone $filteredGuests)->whereNotNull('whatsapp_sent_at')->latest('whatsapp_sent_at')->paginate(20, ['*'], 'sent_guests_page')->withQueryString();
         $attendees = $invitation->guests()
             ->where('rsvp_status', InvitationGuest::RSVP_ATTENDING)
             ->latest('rsvp_responded_at')
@@ -56,6 +55,6 @@ class DashboardController extends Controller
             ->paginate(10, ['*'], 'wishes_page')
             ->withQueryString();
 
-        return view('customer.dashboard', compact('invitation', 'statistics', 'guests', 'attendees', 'wishes'));
+        return view('customer.dashboard', compact('invitation', 'statistics', 'guests', 'sentGuests', 'attendees', 'wishes'));
     }
 }
